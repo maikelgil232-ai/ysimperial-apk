@@ -32,7 +32,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-ysimperial-v2
+          key: buildozer-${{ runner.os }}-ysimperial-v3
 
       - name: Unpack assets
         run: |
@@ -44,8 +44,19 @@ jobs:
           fi
           ls -la assets
 
+      - name: Install Android SDK build-tools
+        run: |
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT"
+          SDKMANAGER=$(find "$SDK_ROOT" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" "platform-tools" || true
+          fi
+
       - name: Build Android debug APK
-        run: buildozer android debug
+        run: |
+          export PATH="$HOME/.buildozer/android/platform/android-sdk/build-tools/33.0.2:$HOME/.buildozer/android/platform/android-sdk/platform-tools:$PATH"
+          buildozer android debug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
