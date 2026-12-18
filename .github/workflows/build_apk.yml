@@ -32,7 +32,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-ysimperial-v1
+          key: buildozer-${{ runner.os }}-ysimperial-v2
 
       - name: Unpack assets
         run: |
