@@ -32,7 +32,7 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-ysimperial-v5
+          key: buildozer-${{ runner.os }}-ysimperial-v7
 
       - name: Unpack assets
         run: |
@@ -47,7 +47,7 @@ jobs:
       - name: Install Android SDK cmdline-tools & build-tools
         run: |
           SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
+          mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/tools/bin"
           curl -sSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdline-tools.zip
           unzip -q -o /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
           rm -rf "$SDK_ROOT/cmdline-tools/latest"
@@ -56,16 +56,24 @@ jobs:
             "platforms;android-33" \
             "build-tools;33.0.2" \
             "platform-tools"
-          mkdir -p "$SDK_ROOT/tools/bin"
-          ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
-          ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/avdmanager" "$SDK_ROOT/tools/bin/avdmanager"
+          cat <<'EOF' > "$SDK_ROOT/tools/bin/sdkmanager"
+          #!/usr/bin/env bash
+          SDK_ROOT="$HOME/.buildozer/android/platform/android-sdk"
+          exec "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "$@"
+          EOF
+          chmod +x "$SDK_ROOT/tools/bin/sdkmanager"
 
       - name: Build Android debug APK
         run: |
           export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/33.0.2:$ANDROID_HOME/platform-tools:$PATH"
-          buildozer android debug
+          export PATH="$ANDROID_HOME/tools/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/33.0.2:$ANDROID_HOME/platform-tools:$PATH"
+          set -o pipefail
+          buildozer android debug 2>&1 | tee build.log || {
+            echo "=== ÚLTIMAS 80 LÍNEAS DEL LOG ==="
+            tail -n 80 build.log
+            exit 1
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
