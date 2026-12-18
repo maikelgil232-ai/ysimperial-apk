@@ -34,6 +34,16 @@ jobs:
             .buildozer
           key: buildozer-${{ runner.os }}-ysimperial-v1
 
+      - name: Unpack assets
+        run: |
+          mkdir -p assets
+          unzip -o assets.zip -d assets
+          if [ -d assets/assets ]; then
+            cp -r assets/assets/* assets/
+            rm -rf assets/assets
+          fi
+          ls -la assets
+
       - name: Build Android debug APK
         run: buildozer android debug
 
