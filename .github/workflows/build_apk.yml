@@ -32,17 +32,26 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-ysimperial-v9
+          key: buildozer-${{ runner.os }}-ysimperial-v12
 
       - name: Unpack assets
         run: |
           mkdir -p assets
-          unzip -o assets.zip -d assets
-          if [ -d assets/assets ]; then
-            cp -r assets/assets/* assets/
-            rm -rf assets/assets
+          if [ -f assets.zip ]; then
+            unzip -o assets.zip -d assets
+            if [ -d assets/assets ]; then
+              cp -r assets/assets/* assets/
+              rm -rf assets/assets
+            fi
           fi
-          ls -la assets
+          ls -la assets || true
+
+      - name: Ensure main.py entrypoint
+        run: |
+          if [ ! -f main.py ] && [ -f imperios_aoe2_completo.py ]; then
+            cp imperios_aoe2_completo.py main.py
+          fi
+          ls -la main.py buildozer.spec
 
       - name: Install Android SDK cmdline-tools & build-tools
         run: |
@@ -66,18 +75,32 @@ jobs:
 
       - name: Build Android debug APK
         run: |
+          export JAVA_HOME="/usr/lib/jvm/temurin-17-jdk-amd64"
           export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          unset ANDROID_NDK_HOME ANDROID_NDK_ROOT
-          export PATH="$ANDROID_HOME/tools/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/33.0.2:$ANDROID_HOME/platform-tools:$PATH"
+          unset ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_ROOT ANDROID_NDK_LATEST_HOME
+          export PATH="$JAVA_HOME/bin:$ANDROID_HOME/tools/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/build-tools/33.0.2:$ANDROID_HOME/platform-tools:$PATH"
+
+          rm -rf .buildozer/android/platform/build-arm64-v8a_armeabi-v7a \
+                 .buildozer/android/platform/build-armeabi-v7a \
+                 "$HOME/.buildozer/android/platform/build-arm64-v8a_armeabi-v7a" \
+                 "$HOME/.buildozer/android/platform/build-armeabi-v7a"
+
           set -o pipefail
           buildozer android debug 2>&1 | tee build.log || {
-            echo "=== ERRORES REALES EN build.log ==="
-            grep -nE "ERROR:|Error:|error:|Command failed|Exception|undefined reference|No space left|Killed|clang" build.log \
-              | grep -vE "RUNNER_|GITHUB_|JAVA_HOME|ANDROID_NDK_HOME" \
-              | tail -n 60 || tail -n 40 build.log
+            echo "=== CONTEXTO ANTES DEL FALLO ==="
+            grep -B 60 -m 1 "Command failed:" build.log || grep -B 60 -m 1 "Buildozer failed to execute the last command" build.log || true
+            echo "=== ÚLTIMAS LÍNEAS SIN ENTORNO ==="
+            grep -vE "^[0-9]+ [A-Z0-9_]+=" build.log | tail -n 40 || true
             exit 1
           }
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
